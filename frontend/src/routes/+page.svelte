@@ -6,12 +6,13 @@
   import * as Card from "$lib/components/ui/card/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import ModeToggle from "$lib/components/mode-toggle.svelte";
-  import { addItem, getItems, getLocations, type Item, type Location } from "$lib/api";
+  import { addItem, getItems, getLocations, getShopping, type Item, type Location } from "$lib/api";
   import { requireHousehold } from "$lib/session";
 
   let locations = $state<Location[]>([]);
   let items = $state<Item[]>([]);
   let expiring = $state<Item[]>([]);
+  let openShopping = $state(0);
   let error = $state("");
 
   let name = $state("");
@@ -36,11 +37,14 @@
 
   async function load() {
     try {
-      [locations, items, expiring] = await Promise.all([
+      const [locs, all, soon, shopping] = await Promise.all([
         getLocations(),
         getItems(),
         getItems({ expiring_within: 3 }),
+        getShopping(),
       ]);
+      [locations, items, expiring] = [locs, all, soon];
+      openShopping = shopping.filter((s) => !s.done).length;
       locationId ??= locations[0]?.id;
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
@@ -79,8 +83,15 @@
   <div class="flex items-center justify-between">
     <h1 class="text-3xl font-semibold tracking-tight">pantry</h1>
     <div class="flex items-center gap-1">
-      <Button variant="ghost" size="icon" href="/shopping" aria-label="Shopping list">
+      <Button variant="ghost" size="icon" href="/shopping" aria-label="Shopping list" class="relative">
         <ShoppingCart />
+        {#if openShopping > 0}
+          <span
+            class="bg-primary text-primary-foreground absolute -top-1 -right-1 rounded-full px-1.5 text-[10px] leading-4"
+          >
+            {openShopping}
+          </span>
+        {/if}
       </Button>
       <Button variant="ghost" size="icon" href="/settings" aria-label="Settings">
         <Settings />
