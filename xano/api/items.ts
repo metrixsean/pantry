@@ -200,8 +200,11 @@ export const consume = query({
   input: { id: input.int({ required: true }), amount: input.decimal({ nullable: true }) },
   stack: [
     ...callerHousehold(),
-    ...ownItem(),
-    s.function.run({ fn: consumeItem, input: { item_id: inp("id"), amount: inp("amount") }, as: "eaten" }),
+    s.function.run({
+      fn: consumeItem,
+      input: { item_id: inp("id"), household_id: ref("me.household_id"), amount: inp("amount") },
+      as: "eaten",
+    }),
   ],
   response: ref("eaten"),
 });
