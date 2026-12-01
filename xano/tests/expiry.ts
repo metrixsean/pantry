@@ -4,7 +4,7 @@ import { location } from "../tables/location.js";
 import { item } from "../tables/item.js";
 import { alertLog } from "../tables/alert_log.js";
 import { shoppingEntry } from "../tables/shopping_entry.js";
-import { checkExpiringItems } from "../functions/expiry.js";
+import { checkExpiringItems, sendTestAlert } from "../functions/expiry.js";
 
 const daysFromNow = (days: number) =>
   withFilters(c.now(), fl.epochms_add_secs(days * 86400), fl.epochms_date("Y-m-d", "UTC"));
@@ -102,5 +102,68 @@ export const emptyItemsListedOnce = workflowTest({
     s.expect.to_equal({ expr: withFilters(ref("eggs"), fl.count()), value: c.int(1) }),
     listedAs("rice", "rice"),
     s.expect.to_equal({ expr: withFilters(ref("rice"), fl.count()), value: c.int(0) }),
+  ],
+});
+
+export const testAlertFlagsNothing = workflowTest({
+  name: "a test alert lists what's due without flagging it",
+  stack: [
+    s.db.add({
+      table: household,
+      row: { name: "test house", invite_code: "wf-test-alert", alert_email: "kitchen@example.com" },
+      as: "house",
+    }),
+    s.db.add({ table: location, row: { name: "fridge", household_id: ref("house.id") }, as: "fridge" }),
+    s.set_var("tomorrow", daysFromNow(1)),
+    s.db.add({
+      table: item,
+      row: { name: "milk", location_id: ref("fridge.id"), quantity: 1, expires_on: ref("tomorrow") },
+      as: "milk",
+    }),
+    s.db.add({
+      table: item,
+      row: { name: "feta", location_id: ref("fridge.id"), quantity: 1, expires_on: daysFromNow(5) },
+    }),
+    s.db.add({
+      table: item,
+      row: { name: "yoghurt", location_id: ref("fridge.id"), quantity: 0, expires_on: ref("tomorrow") },
+    }),
+    s.db.add({ table: household, row: { name: "next door", invite_code: "wf-next-door" }, as: "next_door" }),
+    s.db.add({ table: location, row: { name: "fridge", household_id: ref("next_door.id") }, as: "their_fridge" }),
+    s.db.add({
+      table: item,
+      row: { name: "ham", location_id: ref("their_fridge.id"), quantity: 1, expires_on: ref("tomorrow") },
+    }),
+
+    s.function.call({ fn: sendTestAlert, input: { household_id: ref("house.id") }, as: "daily" }),
+    s.expect.to_equal({ expr: ref("daily.frequency"), value: c.text("test") }),
+    s.expect.to_equal({ expr: ref("daily.item_count"), value: c.int(1) }),
+    s.expect.to_equal({ expr: ref("daily.subject"), value: c.text("[test] 1 thing in test house going off soon") }),
+    s.db.get({ table: item, fieldValue: ref("milk.id"), as: "milk_after" }),
+    s.expect.to_be_false({ expr: ref("milk_after.expiring") }),
+
+    s.db.edit({ table: household, fieldValue: ref("house.id"), row: { alert_frequency: "weekly" } }),
+    s.function.call({ fn: sendTestAlert, input: { household_id: ref("house.id") }, as: "weekly" }),
+    s.expect.to_equal({ expr: ref("weekly.item_count"), value: c.int(2) }),
+
+    s.db.add({
+      table: household,
+      row: { name: "quiet house", invite_code: "wf-quiet", alert_email: "quiet@example.com" },
+      as: "quiet",
+    }),
+    s.function.call({ fn: sendTestAlert, input: { household_id: ref("quiet.id") }, as: "nothing" }),
+    s.expect.to_equal({ expr: ref("nothing.item_count"), value: c.int(0) }),
+    s.expect.to_equal({ expr: ref("nothing.subject"), value: c.text("[test] nothing in quiet house going off soon") }),
+
+    s.db.query({ table: alertLog, where: expr(col("household_id"), "=", ref("house.id")), as: "logged" }),
+    s.expect.to_equal({ expr: withFilters(ref("logged"), fl.count()), value: c.int(2) }),
+
+    s.expect.to_throw({
+      body: [
+        s.db.add({ table: household, row: { name: "no email", invite_code: "wf-no-email" }, as: "h" }),
+        s.function.call({ fn: sendTestAlert, input: { household_id: ref("h.id") } }),
+      ],
+      exception: c.text("set an alert email first"),
+    }),
   ],
 });

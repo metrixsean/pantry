@@ -26,16 +26,17 @@ import {
   updateHousehold,
   listMembers,
   listAlerts,
+  testAlert,
 } from "./api/household.js";
 import { shoppingApi, listShopping, addShopping, updateShopping, restockShopping } from "./api/shopping.js";
-import { expiryDigest, checkExpiringItems } from "./functions/expiry.js";
+import { expiryDigest, checkExpiringItems, sendTestAlert } from "./functions/expiry.js";
 import { startHousehold, joinHousehold } from "./functions/household.js";
 import { restockEntry, listIfMissing } from "./functions/shopping.js";
 import { saveLocation } from "./functions/locations.js";
 import { consumeItem, editItem } from "./functions/items.js";
 import { nightlyExpiryCheck } from "./tasks/nightly-expiry.js";
-import { expiryCheckFlagsOnce, emptyItemsListedOnce } from "./tests/expiry.js";
-import { startThenJoinHousehold } from "./tests/household.js";
+import { expiryCheckFlagsOnce, emptyItemsListedOnce, testAlertFlagsNothing } from "./tests/expiry.js";
+import { startThenJoinHousehold, joinGuessesRunOut } from "./tests/household.js";
 import { restockTopsUpOrAdds } from "./tests/shopping.js";
 import { locationNamesStayUnique } from "./tests/locations.js";
 import { consumeBottomsOutAtZero, consumeListsEmptiesRightAway, editItemClearsExpiry } from "./tests/items.js";
@@ -62,6 +63,7 @@ export default workspace("pantry")
     updateHousehold,
     listMembers,
     listAlerts,
+    testAlert,
     listShopping,
     addShopping,
     updateShopping,
@@ -70,6 +72,7 @@ export default workspace("pantry")
   .registerFunctions([
     expiryDigest,
     checkExpiringItems,
+    sendTestAlert,
     startHousehold,
     joinHousehold,
     restockEntry,
@@ -82,7 +85,9 @@ export default workspace("pantry")
   .registerWorkflowTests([
     expiryCheckFlagsOnce,
     emptyItemsListedOnce,
+    testAlertFlagsNothing,
     startThenJoinHousehold,
+    joinGuessesRunOut,
     restockTopsUpOrAdds,
     locationNamesStayUnique,
     consumeBottomsOutAtZero,

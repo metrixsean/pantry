@@ -12,6 +12,7 @@ import {
   or,
   cond,
   withFilters,
+  guard,
   expect,
   resp,
 } from "@xano/sdk";
@@ -26,6 +27,7 @@ export const WEEKLY_WINDOW_DAYS = 7;
 
 const DAILY_NOTE = "(pantry checks every night, you'll only hear about each item once)";
 const WEEKLY_NOTE = "(this one comes every monday, it lists everything due in the coming week)";
+const TEST_NOTE = "(this is a test someone sent from /settings, nothing got flagged)";
 
 export const expiryDigest = defineFunction({
   name: "expiry_digest",
@@ -274,4 +276,89 @@ export const checkExpiringItems = defineFunction({
     emailed: ref("emailed"),
     listed: ref("listed"),
   },
+});
+
+export const sendTestAlert = defineFunction({
+  name: "send_test_alert",
+  description:
+    "Emails the household's alert address what an alert would say right now (the next 3 days, or 7 if weekly) without flagging anything, and logs it as a test.",
+  input: { household_id: input.int({ required: true }) },
+  stack: [
+    s.db.get({ table: household, fieldValue: inp("household_id"), as: "h" }),
+    guard.found("h", { message: "no such household" }),
+    guard.require(cond.notEmpty(ref("h.alert_email")), {
+      errorType: "badrequest",
+      message: "set an alert email first",
+    }),
+    s.set_var("days", c.int(EXPIRY_WINDOW_DAYS)),
+    s.conditional({
+      when: expr(ref("h.alert_frequency"), "=", c.text("weekly")),
+      then: [s.update_var("days", c.int(WEEKLY_WINDOW_DAYS))],
+    }),
+    s.set_var(
+      "cutoff",
+      withFilters(
+        c.now(),
+        fl.epochms_add_secs(withFilters(ref("days"), fl.mul(86400))),
+        fl.epochms_date("Y-m-d", "UTC"),
+      ),
+    ),
+    s.db.query({
+      table: item,
+      bind: [{ table: location, as: "loc", where: expr(col("location_id"), "=", col("loc.id")) }],
+      where: [
+        expr(col("loc.household_id"), "=", inp("household_id")),
+        expr(col("quantity"), ">", c.decimal(0)),
+        expr(col("expires_on"), "!=", c.null()),
+        expr(col("expires_on"), "<=", ref("cutoff")),
+      ],
+      eval: [{ name: "loc.name", as: "location" }],
+      sort: [{ sortBy: "expires_on", dir: "asc" }],
+      as: "due",
+    }),
+    s.set_var(
+      "subject",
+      withFilters(c.text("[test] nothing in "), fl.concat(ref("h.name")), fl.concat(" going off soon")),
+    ),
+    s.set_var(
+      "message",
+      withFilters(
+        c.text("Nothing's due in the next "),
+        fl.concat(withFilters(ref("days"), fl.to_text())),
+        fl.concat(" days, so a real alert would stay quiet.\n\n"),
+        fl.concat(TEST_NOTE),
+      ),
+    ),
+    s.conditional({
+      when: cond.notEmpty(ref("due")),
+      then: [
+        s.function.run({
+          fn: expiryDigest,
+          input: { household: ref("h.name"), items: ref("due"), days: ref("days"), note: c.text(TEST_NOTE) },
+          as: "digest",
+        }),
+        s.update_var("subject", withFilters(c.text("[test] "), fl.concat(ref("digest.subject")))),
+        s.update_var("message", ref("digest.message")),
+      ],
+    }),
+    s.util.send_email({
+      service_provider: "xano",
+      to: ref("h.alert_email"),
+      subject: ref("subject"),
+      message: ref("message"),
+    }),
+    s.db.add({
+      table: alertLog,
+      row: {
+        household_id: inp("household_id"),
+        sent_to: ref("h.alert_email"),
+        frequency: "test",
+        item_count: withFilters(ref("due"), fl.count()),
+        subject: ref("subject"),
+        sent_at: c.now(),
+      },
+      as: "logged",
+    }),
+  ],
+  response: ref("logged"),
 });
