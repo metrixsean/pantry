@@ -4,6 +4,10 @@ import { location } from "../tables/location.js";
 import { user } from "../tables/user.js";
 
 export const STARTER_LOCATIONS = ["pantry", "fridge", "freezer"];
+export const JOIN_ATTEMPTS = 5;
+
+export const joinLimitKey = (userId: Parameters<typeof fl.concat>[0]) =>
+  withFilters(c.text("rl:join:"), fl.concat(userId));
 
 export const startHousehold = defineFunction({
   name: "start_household",
@@ -32,12 +36,19 @@ export const startHousehold = defineFunction({
 
 export const joinHousehold = defineFunction({
   name: "join_household",
-  description: "Moves the user into the household whose invite code matches.",
+  description:
+    "Moves the user into the household whose invite code matches. Each user gets 5 guesses per 15 minutes, right or wrong.",
   input: {
     user_id: input.int({ required: true }),
     invite_code: input.text({ required: true, methods: ["trim", "lower"] }),
   },
   stack: [
+    s.redis.ratelimit({
+      key: joinLimitKey(inp("user_id")),
+      max: c.int(JOIN_ATTEMPTS),
+      ttl: c.int(900),
+      error: c.text("too many invite code attempts, try again in 15 minutes"),
+    }),
     s.db.get({ table: household, fieldName: "invite_code", fieldValue: inp("invite_code"), as: "house" }),
     guard.found("house", { message: "no household with that invite code" }),
     s.db.edit({ table: user, fieldValue: inp("user_id"), row: { household_id: ref("house.id") } }),
