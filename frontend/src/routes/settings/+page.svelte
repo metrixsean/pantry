@@ -11,6 +11,7 @@
   import Check from "@lucide/svelte/icons/check";
   import X from "@lucide/svelte/icons/x";
   import Plus from "@lucide/svelte/icons/plus";
+  import Send from "@lucide/svelte/icons/send";
   import { goto } from "$app/navigation";
 
   import * as Card from "$lib/components/ui/card/index.js";
@@ -25,6 +26,7 @@
     getLocations,
     getMembers,
     renameLocation,
+    sendTestAlert,
     setAlertSettings,
     signOut,
     type AlertLogEntry,
@@ -46,6 +48,8 @@
   let error = $state("");
   let saved = $state(false);
   let saving = $state(false);
+  let testing = $state(false);
+  let tested = $state("");
 
   let places = $state<Location[]>([]);
   let stock = $state<Item[]>([]);
@@ -98,6 +102,21 @@
       error = e instanceof Error ? e.message : String(e);
     } finally {
       saving = false;
+    }
+  }
+
+  async function test() {
+    testing = true;
+    tested = "";
+    error = "";
+    try {
+      const sent = await sendTestAlert();
+      history = [sent, ...history].slice(0, 30);
+      tested = `sent to ${sent.sent_to} with ${sent.item_count} ${sent.item_count === 1 ? "item" : "items"} on it`;
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    } finally {
+      testing = false;
     }
   }
 
@@ -297,16 +316,27 @@
           type="email"
           placeholder="kitchen@example.com"
           bind:value={alertEmail}
-          oninput={() => (saved = false)}
+          oninput={() => {
+            saved = false;
+            tested = "";
+          }}
         />
         <select class="{field} mt-3" bind:value={frequency} onchange={() => (saved = false)}>
           <option value="daily">daily</option>
           <option value="weekly">weekly (mondays)</option>
         </select>
       </Card.Content>
-      <Card.Footer class="flex items-center gap-3">
+      <Card.Footer class="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={saving || !house}>save</Button>
-        {#if saved}
+        <Button
+          variant="outline"
+          disabled={testing || !house?.alert_email}
+          title={house?.alert_email ? undefined : "save an address first"}
+          onclick={test}><Send /> send a test</Button
+        >
+        {#if tested}
+          <span class="text-muted-foreground text-sm">{tested}</span>
+        {:else if saved}
           <span class="text-muted-foreground text-sm">
             {house?.alert_email ? `${house.alert_frequency ?? "daily"} alerts go to ${house.alert_email}` : "alerts are off"}
           </span>
@@ -322,14 +352,16 @@
     </Card.Header>
     <Card.Content>
       {#if history.length === 0}
-        <p class="text-muted-foreground text-sm">nothing sent yet. the first one goes out after the nightly check.</p>
+        <p class="text-muted-foreground text-sm">nothing sent yet. the first one goes out after the nightly check, or hit send a test.</p>
       {:else}
         <ul class="divide-border divide-y text-sm">
           {#each history as entry (entry.id)}
             <li class="flex items-baseline justify-between gap-4 py-2">
               <div>
                 <p>{entry.subject}</p>
-                <p class="text-muted-foreground">{entry.frequency} to {entry.sent_to}</p>
+                <p class="text-muted-foreground">
+                  {entry.frequency === "test" ? "test" : `${entry.frequency} alert`} to {entry.sent_to}
+                </p>
               </div>
               <time class="text-muted-foreground shrink-0">{when(entry.sent_at)}</time>
             </li>

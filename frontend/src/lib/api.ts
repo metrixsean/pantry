@@ -217,6 +217,10 @@ export function getAlertHistory(): Promise<AlertLogEntry[]> {
   return call(routePath("GET household/alerts"));
 }
 
+export function sendTestAlert(): Promise<AlertLogEntry> {
+  return call(routePath("POST household/alerts/test"), { method: ROUTES["POST household/alerts/test"].verb });
+}
+
 export function getShopping(): Promise<ShoppingEntry[]> {
   return call(routePath("GET shopping"));
 }
