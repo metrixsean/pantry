@@ -63,6 +63,9 @@
     "function:save_location": {
       "guid": "6ea0470f51b4b8b6ca2f4ffceb925946"
     },
+    "function:send_test_alert": {
+      "guid": "3b3ea2799963f7b83f4beebaca12de9a"
+    },
     "function:start_household": {
       "guid": "dba200af51f7c8dd2814e3947cf4fde3"
     },
@@ -86,6 +89,9 @@
     },
     "query:household|PATCH|household": {
       "guid": "23ac8d729e65479bab64359351acd2b0"
+    },
+    "query:household|POST|household/alerts/test": {
+      "guid": "1b44a911b79e4522ed40873b03cdc67c"
     },
     "query:household|POST|household/join": {
       "guid": "77a52eb14323768922c9d33b6baafcff"
@@ -135,6 +141,9 @@
     "task:nightly_expiry_check": {
       "guid": "1b962a8e850511d9198f7fa253297935"
     },
+    "workflow_test:a test alert lists what's due without flagging it": {
+      "guid": "ee9f9b6650d382ee31c31a7a7b69e393"
+    },
     "workflow_test:consuming an item counts down and stops at zero": {
       "guid": "20c424cda889c1ff9cc979e7664a0b09"
     },
@@ -149,6 +158,9 @@
     },
     "workflow_test:expiry check flags each item once": {
       "guid": "f60c9ff6b649bcf83e6df6840e53d00f"
+    },
+    "workflow_test:invite code guesses run out after five, even for the right code": {
+      "guid": "9529da2a1bad19f8783cf21050eae248"
     },
     "workflow_test:locations can be added and renamed but not doubled up": {
       "guid": "57115a99f1cec52d38a49d93d4a6def9"

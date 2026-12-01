@@ -6,7 +6,7 @@ export const alertLog = table({
   schema: {
     household_id: f.tableRef(household, { required: true }),
     sent_to: f.email({ required: true }),
-    frequency: f.enum(["daily", "weekly"], { required: true }),
+    frequency: f.enum(["daily", "weekly", "test"], { required: true }),
     item_count: f.int({ required: true }),
     subject: f.text({ required: true }),
     sent_at: f.timestamp({ required: true }),

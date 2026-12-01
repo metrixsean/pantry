@@ -88,6 +88,7 @@ export const ROUTES = {
   "GET household": { verb: "GET", path: "/api:household/household" },
   "PATCH household": { verb: "PATCH", path: "/api:household/household" },
   "GET household/alerts": { verb: "GET", path: "/api:household/household/alerts" },
+  "POST household/alerts/test": { verb: "POST", path: "/api:household/household/alerts/test" },
   "POST household/join": { verb: "POST", path: "/api:household/household/join" },
   "GET household/members": { verb: "GET", path: "/api:household/household/members" },
   "POST household/start": { verb: "POST", path: "/api:household/household/start" },
@@ -123,6 +124,7 @@ export function routePath(name: "POST signup"): string;
 export function routePath(name: "GET household"): string;
 export function routePath(name: "PATCH household"): string;
 export function routePath(name: "GET household/alerts"): string;
+export function routePath(name: "POST household/alerts/test"): string;
 export function routePath(name: "POST household/join"): string;
 export function routePath(name: "GET household/members"): string;
 export function routePath(name: "POST household/start"): string;
@@ -176,6 +178,7 @@ export type RouteInputs = {
     alert_frequency?: "daily" | "weekly" | null;
   };
   "GET household/alerts": {};
+  "POST household/alerts/test": {};
   "POST household/join": {
     invite_code: string;
   };

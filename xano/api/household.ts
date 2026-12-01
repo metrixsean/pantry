@@ -3,6 +3,7 @@ import { household } from "../tables/household.js";
 import { alertLog } from "../tables/alert_log.js";
 import { user } from "../tables/user.js";
 import { startHousehold, joinHousehold } from "../functions/household.js";
+import { sendTestAlert } from "../functions/expiry.js";
 import { callerHousehold } from "./caller.js";
 
 export const householdApi = apiGroup({ name: "household", canonical: "household" });
@@ -24,12 +25,6 @@ export const joinByInvite = query({
   auth: user,
   input: { invite_code: input.text({ required: true, methods: ["trim", "lower"] }) },
   stack: [
-    s.redis.ratelimit({
-      key: withFilters(c.text("rl:join:"), fl.concat(auth("id"))),
-      max: c.int(5),
-      ttl: c.int(900),
-      error: c.text("too many invite code attempts, try again in 15 minutes"),
-    }),
     s.function.run({
       fn: joinHousehold,
       input: { user_id: auth("id"), invite_code: inp("invite_code") },
@@ -107,4 +102,22 @@ export const listAlerts = query({
     }),
   ],
   response: ref("rows"),
+});
+
+export const testAlert = query({
+  name: "household/alerts/test",
+  verb: "POST",
+  apiGroup: householdApi,
+  auth: user,
+  stack: [
+    ...callerHousehold(),
+    s.redis.ratelimit({
+      key: withFilters(c.text("rl:test-alert:"), fl.concat(auth("id"))),
+      max: c.int(3),
+      ttl: c.int(3600),
+      error: c.text("that's 3 test alerts this hour, check your inbox"),
+    }),
+    s.function.run({ fn: sendTestAlert, input: { household_id: ref("me.household_id") }, as: "sent" }),
+  ],
+  response: ref("sent"),
 });
