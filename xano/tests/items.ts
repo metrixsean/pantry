@@ -92,6 +92,8 @@ export const consumeListsEmptiesRightAway = workflowTest({
     s.db.add({ table: location, row: { name: "garage fridge", household_id: ref("house.id") }, as: "garage" }),
     s.db.add({ table: item, row: { name: "milk", location_id: ref("fridge.id"), quantity: 2 }, as: "milk" }),
     s.db.add({ table: item, row: { name: "milk", location_id: ref("garage.id"), quantity: 1 }, as: "spare" }),
+    s.db.add({ table: household, row: { name: "next door", invite_code: "wf-hungry-next-door" }, as: "next_door" }),
+    s.db.add({ table: shoppingEntry, row: { name: "milk", household_id: ref("next_door.id") } }),
 
     s.function.call({
       fn: consumeItem,
