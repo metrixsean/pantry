@@ -108,16 +108,16 @@
     {#each locations as loc (loc.id)}
       <a href="/locations/{loc.id}" class="rounded-xl">
         <Card.Root class="hover:bg-accent h-full transition-colors">
-        <Card.Content class="pt-6">
-          <div class="flex flex-col gap-2">
-            <p class="font-semibold text-sm">{loc.name}</p>
-            {#if getExpiringCountForLocation(loc.id) > 0}
-              <p class="text-destructive text-xs">{getExpiringCountForLocation(loc.id)} expiring soon</p>
-            {/if}
-            <p class="text-muted-foreground text-xs">{getTotalCountForLocation(loc.id)} total</p>
-          </div>
-        </Card.Content>
-      </Card.Root>
+          <Card.Content class="pt-6">
+            <div class="flex flex-col gap-2">
+              <p class="font-semibold text-sm">{loc.name}</p>
+              {#if getExpiringCountForLocation(loc.id) > 0}
+                <p class="text-destructive text-xs">{getExpiringCountForLocation(loc.id)} expiring soon</p>
+              {/if}
+              <p class="text-muted-foreground text-xs">{getTotalCountForLocation(loc.id)} total</p>
+            </div>
+          </Card.Content>
+        </Card.Root>
       </a>
     {/each}
   </div>
