@@ -29,7 +29,7 @@ import {
   testAlert,
 } from "./api/household.js";
 import { shoppingApi, listShopping, addShopping, updateShopping, restockShopping } from "./api/shopping.js";
-import { expiryDigest, checkExpiringItems, sendTestAlert } from "./functions/expiry.js";
+import { expiryDigest, checkExpiringItems, testAlertDigest, sendTestAlert } from "./functions/expiry.js";
 import { startHousehold, joinHousehold } from "./functions/household.js";
 import { restockEntry, listIfMissing } from "./functions/shopping.js";
 import { saveLocation } from "./functions/locations.js";
@@ -72,6 +72,7 @@ export default workspace("pantry")
   .registerFunctions([
     expiryDigest,
     checkExpiringItems,
+    testAlertDigest,
     sendTestAlert,
     startHousehold,
     joinHousehold,

@@ -278,6 +278,74 @@ export const checkExpiringItems = defineFunction({
   },
 });
 
+export const testAlertDigest = defineFunction({
+  name: "test_alert_digest",
+  description:
+    "Subject and body of a test alert: the usual digest tagged [test], or a note that a real alert would stay quiet.",
+  input: {
+    household: input.text({ required: true }),
+    items: input.json({ required: true }),
+    days: input.int({ required: true }),
+  },
+  stack: [
+    s.set_var(
+      "subject",
+      withFilters(c.text("[test] nothing in "), fl.concat(inp("household")), fl.concat(" going off soon")),
+    ),
+    s.set_var(
+      "message",
+      withFilters(
+        c.text("Nothing's due in the next "),
+        fl.concat(withFilters(inp("days"), fl.to_text())),
+        fl.concat(" days, so a real alert would stay quiet.\n\n"),
+        fl.concat(TEST_NOTE),
+      ),
+    ),
+    s.conditional({
+      when: cond.notEmpty(inp("items")),
+      then: [
+        s.function.run({
+          fn: expiryDigest,
+          input: { household: inp("household"), items: inp("items"), days: inp("days"), note: c.text(TEST_NOTE) },
+          as: "digest",
+        }),
+        s.update_var("subject", withFilters(c.text("[test] "), fl.concat(ref("digest.subject")))),
+        s.update_var("message", ref("digest.message")),
+      ],
+    }),
+  ],
+  response: { subject: ref("subject"), message: ref("message") },
+  tests: [
+    {
+      name: "nothing due",
+      input: { household: c.text("home"), items: c.array([]), days: c.int(EXPIRY_WINDOW_DAYS) },
+      expect: [
+        expect.to_equal(resp("subject"), c.text("[test] nothing in home going off soon")),
+        expect.to_start_with(resp("message"), c.text("Nothing's due in the next 3 days, so a real alert")),
+        expect.to_end_with(resp("message"), c.text(TEST_NOTE)),
+      ],
+    },
+    {
+      name: "nothing due this week",
+      input: { household: c.text("home"), items: c.array([]), days: c.int(WEEKLY_WINDOW_DAYS) },
+      expect: [expect.to_contain(resp("message"), c.text("next 7 days"))],
+    },
+    {
+      name: "something due",
+      input: {
+        household: c.text("home"),
+        days: c.int(EXPIRY_WINDOW_DAYS),
+        items: c.array([{ name: "milk", location: "fridge", expires_on: "2026-10-10" }]),
+      },
+      expect: [
+        expect.to_equal(resp("subject"), c.text("[test] 1 thing in home going off soon")),
+        expect.to_contain(resp("message"), c.text("- milk (fridge), use by 2026-10-10")),
+        expect.to_end_with(resp("message"), c.text(TEST_NOTE)),
+      ],
+    },
+  ],
+});
+
 export const sendTestAlert = defineFunction({
   name: "send_test_alert",
   description:
@@ -316,36 +384,16 @@ export const sendTestAlert = defineFunction({
       sort: [{ sortBy: "expires_on", dir: "asc" }],
       as: "due",
     }),
-    s.set_var(
-      "subject",
-      withFilters(c.text("[test] nothing in "), fl.concat(ref("h.name")), fl.concat(" going off soon")),
-    ),
-    s.set_var(
-      "message",
-      withFilters(
-        c.text("Nothing's due in the next "),
-        fl.concat(withFilters(ref("days"), fl.to_text())),
-        fl.concat(" days, so a real alert would stay quiet.\n\n"),
-        fl.concat(TEST_NOTE),
-      ),
-    ),
-    s.conditional({
-      when: cond.notEmpty(ref("due")),
-      then: [
-        s.function.run({
-          fn: expiryDigest,
-          input: { household: ref("h.name"), items: ref("due"), days: ref("days"), note: c.text(TEST_NOTE) },
-          as: "digest",
-        }),
-        s.update_var("subject", withFilters(c.text("[test] "), fl.concat(ref("digest.subject")))),
-        s.update_var("message", ref("digest.message")),
-      ],
+    s.function.run({
+      fn: testAlertDigest,
+      input: { household: ref("h.name"), items: ref("due"), days: ref("days") },
+      as: "digest",
     }),
     s.util.send_email({
       service_provider: "xano",
       to: ref("h.alert_email"),
-      subject: ref("subject"),
-      message: ref("message"),
+      subject: ref("digest.subject"),
+      message: ref("digest.message"),
     }),
     s.db.add({
       table: alertLog,
@@ -354,7 +402,7 @@ export const sendTestAlert = defineFunction({
         sent_to: ref("h.alert_email"),
         frequency: "test",
         item_count: withFilters(ref("due"), fl.count()),
-        subject: ref("subject"),
+        subject: ref("digest.subject"),
         sent_at: c.now(),
       },
       as: "logged",
