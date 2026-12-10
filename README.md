@@ -60,7 +60,7 @@ every email sent is logged, and `/settings` shows the last 30 so you can check w
 
 not sure the address works? "send a test" on `/settings` (`POST household/alerts/test`) emails what the next
 alert would say right now, tagged `[test]`, without flagging anything, so the real one still goes out. three
-an hour per person, because nobody needs a fourth.
+an hour per household, because nobody needs a fourth.
 
 set the address on `/settings`; leave it blank and you still get the flags, just no email.
 it sends through Xano's built-in mailer, so there's no API key to set up. the logic lives in
