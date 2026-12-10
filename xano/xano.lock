@@ -173,6 +173,9 @@
     },
     "workflow_test:start a household then join it by invite code": {
       "guid": "e33876d53113e991ba7ae78a35332c36"
+    },
+    "workflow_test:test alerts run out after three an hour, per household": {
+      "guid": "fc5e9c5135e9087fef1c6d05c3625890"
     }
   }
 }

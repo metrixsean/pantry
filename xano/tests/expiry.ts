@@ -4,7 +4,7 @@ import { location } from "../tables/location.js";
 import { item } from "../tables/item.js";
 import { alertLog } from "../tables/alert_log.js";
 import { shoppingEntry } from "../tables/shopping_entry.js";
-import { checkExpiringItems, sendTestAlert } from "../functions/expiry.js";
+import { checkExpiringItems, sendTestAlert, testAlertLimitKey, TEST_ALERTS_PER_HOUR } from "../functions/expiry.js";
 
 const daysFromNow = (days: number) =>
   withFilters(c.now(), fl.epochms_add_secs(days * 86400), fl.epochms_date("Y-m-d", "UTC"));
@@ -135,6 +135,7 @@ export const testAlertFlagsNothing = workflowTest({
       row: { name: "ham", location_id: ref("their_fridge.id"), quantity: 1, expires_on: ref("tomorrow") },
     }),
 
+    s.redis.del({ key: testAlertLimitKey(ref("house.id")) }),
     s.function.call({ fn: sendTestAlert, input: { household_id: ref("house.id") }, as: "daily" }),
     s.expect.to_equal({ expr: ref("daily.frequency"), value: c.text("test") }),
     s.expect.to_equal({ expr: ref("daily.item_count"), value: c.int(1) }),
@@ -151,6 +152,7 @@ export const testAlertFlagsNothing = workflowTest({
       row: { name: "quiet house", invite_code: "wf-quiet", alert_email: "quiet@example.com" },
       as: "quiet",
     }),
+    s.redis.del({ key: testAlertLimitKey(ref("quiet.id")) }),
     s.function.call({ fn: sendTestAlert, input: { household_id: ref("quiet.id") }, as: "nothing" }),
     s.expect.to_equal({ expr: ref("nothing.item_count"), value: c.int(0) }),
     s.expect.to_equal({ expr: ref("nothing.subject"), value: c.text("[test] nothing in quiet house going off soon") }),
@@ -161,9 +163,50 @@ export const testAlertFlagsNothing = workflowTest({
     s.expect.to_throw({
       body: [
         s.db.add({ table: household, row: { name: "no email", invite_code: "wf-no-email" }, as: "h" }),
+        s.redis.del({ key: testAlertLimitKey(ref("h.id")) }),
         s.function.call({ fn: sendTestAlert, input: { household_id: ref("h.id") } }),
       ],
       exception: c.text("set an alert email first"),
     }),
+  ],
+});
+
+export const testAlertsRunOut = workflowTest({
+  name: "test alerts run out after three an hour, per household",
+  stack: [
+    s.db.add({
+      table: household,
+      row: { name: "chatty house", invite_code: "wf-chatty", alert_email: "chatty@example.com" },
+      as: "house",
+    }),
+    s.db.add({
+      table: household,
+      row: { name: "next door", invite_code: "wf-chatty-next", alert_email: "next@example.com" },
+      as: "next_door",
+    }),
+    s.redis.del({ key: testAlertLimitKey(ref("house.id")) }),
+    s.redis.del({ key: testAlertLimitKey(ref("next_door.id")) }),
+
+    s.for({
+      as: "i",
+      count: c.int(TEST_ALERTS_PER_HOUR),
+      body: [s.function.call({ fn: sendTestAlert, input: { household_id: ref("house.id") } })],
+    }),
+    s.expect.to_throw({
+      body: [
+        s.db.get({ table: household, fieldName: "invite_code", fieldValue: c.text("wf-chatty"), as: "h" }),
+        s.function.call({ fn: sendTestAlert, input: { household_id: ref("h.id") } }),
+      ],
+      exception: c.text("your household has had 3 test alerts this hour"),
+    }),
+    s.db.query({ table: alertLog, where: expr(col("household_id"), "=", ref("house.id")), as: "logged" }),
+    s.expect.to_equal({ expr: withFilters(ref("logged"), fl.count()), value: c.int(TEST_ALERTS_PER_HOUR) }),
+
+    s.function.call({ fn: sendTestAlert, input: { household_id: ref("next_door.id") }, as: "theirs" }),
+    s.expect.to_equal({ expr: ref("theirs.frequency"), value: c.text("test") }),
+
+    s.redis.del({ key: testAlertLimitKey(ref("house.id")) }),
+    s.function.call({ fn: sendTestAlert, input: { household_id: ref("house.id") }, as: "again" }),
+    s.expect.to_equal({ expr: ref("again.frequency"), value: c.text("test") }),
   ],
 });

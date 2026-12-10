@@ -24,6 +24,10 @@ import { listIfMissing } from "./shopping.js";
 
 export const EXPIRY_WINDOW_DAYS = 3;
 export const WEEKLY_WINDOW_DAYS = 7;
+export const TEST_ALERTS_PER_HOUR = 3;
+
+export const testAlertLimitKey = (householdId: Parameters<typeof fl.concat>[0]) =>
+  withFilters(c.text("rl:test-alert:"), fl.concat(householdId));
 
 const DAILY_NOTE = "(pantry checks every night, you'll only hear about each item once)";
 const WEEKLY_NOTE = "(this one comes every monday, it lists everything due in the coming week)";
@@ -349,9 +353,15 @@ export const testAlertDigest = defineFunction({
 export const sendTestAlert = defineFunction({
   name: "send_test_alert",
   description:
-    "Emails the household's alert address what an alert would say right now (the next 3 days, or 7 if weekly) without flagging anything, and logs it as a test.",
+    "Emails the household's alert address what an alert would say right now (the next 3 days, or 7 if weekly) without flagging anything, and logs it as a test. 3 per hour per household.",
   input: { household_id: input.int({ required: true }) },
   stack: [
+    s.redis.ratelimit({
+      key: testAlertLimitKey(inp("household_id")),
+      max: c.int(TEST_ALERTS_PER_HOUR),
+      ttl: c.int(3600),
+      error: c.text("your household has had 3 test alerts this hour, check your inbox"),
+    }),
     s.db.get({ table: household, fieldValue: inp("household_id"), as: "h" }),
     guard.found("h", { message: "no such household" }),
     guard.require(cond.notEmpty(ref("h.alert_email")), {

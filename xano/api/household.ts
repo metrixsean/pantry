@@ -1,4 +1,4 @@
-import { apiGroup, query, input, s, inp, ref, auth, guard, col, cmp, c, fl, withFilters } from "@xano/sdk";
+import { apiGroup, query, input, s, inp, ref, auth, guard, col, cmp } from "@xano/sdk";
 import { household } from "../tables/household.js";
 import { alertLog } from "../tables/alert_log.js";
 import { user } from "../tables/user.js";
@@ -111,12 +111,6 @@ export const testAlert = query({
   auth: user,
   stack: [
     ...callerHousehold(),
-    s.redis.ratelimit({
-      key: withFilters(c.text("rl:test-alert:"), fl.concat(ref("me.household_id"))),
-      max: c.int(3),
-      ttl: c.int(3600),
-      error: c.text("your household has had 3 test alerts this hour, check your inbox"),
-    }),
     s.function.run({ fn: sendTestAlert, input: { household_id: ref("me.household_id") }, as: "sent" }),
   ],
   response: ref("sent"),

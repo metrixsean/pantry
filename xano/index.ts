@@ -35,7 +35,12 @@ import { restockEntry, listIfMissing } from "./functions/shopping.js";
 import { saveLocation } from "./functions/locations.js";
 import { consumeItem, editItem } from "./functions/items.js";
 import { nightlyExpiryCheck } from "./tasks/nightly-expiry.js";
-import { expiryCheckFlagsOnce, emptyItemsListedOnce, testAlertFlagsNothing } from "./tests/expiry.js";
+import {
+  expiryCheckFlagsOnce,
+  emptyItemsListedOnce,
+  testAlertFlagsNothing,
+  testAlertsRunOut,
+} from "./tests/expiry.js";
 import { startThenJoinHousehold, joinGuessesRunOut } from "./tests/household.js";
 import { restockTopsUpOrAdds } from "./tests/shopping.js";
 import { locationNamesStayUnique } from "./tests/locations.js";
@@ -87,6 +92,7 @@ export default workspace("pantry")
     expiryCheckFlagsOnce,
     emptyItemsListedOnce,
     testAlertFlagsNothing,
+    testAlertsRunOut,
     startThenJoinHousehold,
     joinGuessesRunOut,
     restockTopsUpOrAdds,
