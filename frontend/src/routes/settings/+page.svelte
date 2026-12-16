@@ -18,6 +18,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import ModeToggle from "$lib/components/mode-toggle.svelte";
   import {
+    ApiError,
     createLocation,
     deleteLocation,
     getAlertHistory,
@@ -50,6 +51,7 @@
   let saving = $state(false);
   let testing = $state(false);
   let tested = $state("");
+  let opened = $state<number | null>(null);
 
   let places = $state<Location[]>([]);
   let stock = $state<Item[]>([]);
@@ -112,9 +114,13 @@
     try {
       const sent = await sendTestAlert();
       history = [sent, ...history].slice(0, 30);
+      opened = sent.id;
       tested = `sent to ${sent.sent_to} with ${sent.item_count} ${sent.item_count === 1 ? "item" : "items"} on it`;
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      if (e instanceof ApiError && e.status === 429) {
+        tested = "that's 3 tests this hour for the whole house. here's the last one";
+        opened = history.find((h) => h.frequency === "test")?.id ?? null;
+      } else error = e instanceof Error ? e.message : String(e);
     } finally {
       testing = false;
     }
@@ -348,7 +354,7 @@
   <Card.Root>
     <Card.Header>
       <Card.Title class="flex items-center gap-2"><History class="size-4" /> sent alerts</Card.Title>
-      <Card.Description>the last 30 emails we sent, newest first.</Card.Description>
+      <Card.Description>the last 30 emails we sent, newest first. click one to read it.</Card.Description>
     </Card.Header>
     <Card.Content>
       {#if history.length === 0}
@@ -357,8 +363,17 @@
         <ul class="divide-border divide-y text-sm">
           {#each history as entry (entry.id)}
             <li class="flex items-baseline justify-between gap-4 py-2">
-              <div>
-                <p>{entry.subject}</p>
+              <div class="min-w-0 flex-1">
+                {#if entry.message}
+                  <details open={opened === entry.id}>
+                    <summary class="cursor-pointer">{entry.subject}</summary>
+                    <pre
+                      class="bg-muted text-muted-foreground mt-2 rounded-md p-3 font-mono text-xs whitespace-pre-wrap"
+                    >{entry.message}</pre>
+                  </details>
+                {:else}
+                  <p>{entry.subject}</p>
+                {/if}
                 <p class="text-muted-foreground">
                   {entry.frequency === "test" ? "test" : `${entry.frequency} alert`} to {entry.sent_to}
                 </p>
