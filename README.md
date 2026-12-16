@@ -56,7 +56,8 @@ honey doesn't go off. hit the pencil on an item, then the crossed-out calendar, 
 prefer one email a week? pick weekly on `/settings` and you get a single monday digest of everything
 due in the next 7 days instead.
 
-every email sent is logged, and `/settings` shows the last 30 so you can check what went out and when.
+every email sent is logged, body and all, and `/settings` shows the last 30. click one to read exactly
+what went out (anything sent before the body was kept just shows its subject).
 
 not sure the address works? "send a test" on `/settings` (`POST household/alerts/test`) emails what the next
 alert would say right now, tagged `[test]`, without flagging anything, so the real one still goes out. three
