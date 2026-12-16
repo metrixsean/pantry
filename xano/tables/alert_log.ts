@@ -9,6 +9,7 @@ export const alertLog = table({
     frequency: f.enum(["daily", "weekly", "test"], { required: true }),
     item_count: f.int({ required: true }),
     subject: f.text({ required: true }),
+    message: f.text(),
     sent_at: f.timestamp({ required: true }),
   },
   index: [{ type: "btree", fields: [{ name: "household_id" }, { name: "sent_at", op: "desc" }] }],
