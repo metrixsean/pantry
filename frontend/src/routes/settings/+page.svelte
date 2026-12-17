@@ -51,6 +51,7 @@
   let saving = $state(false);
   let testing = $state(false);
   let tested = $state("");
+  let retryAt = $state(0);
   let opened = $state<number | null>(null);
 
   let places = $state<Location[]>([]);
@@ -118,8 +119,12 @@
       tested = `sent to ${sent.sent_to} with ${sent.item_count} ${sent.item_count === 1 ? "item" : "items"} on it`;
     } catch (e) {
       if (e instanceof ApiError && e.status === 429) {
-        tested = "that's 3 tests this hour for the whole house. here's the last one";
-        opened = history.find((h) => h.frequency === "test")?.id ?? null;
+        const tests = history.filter((h) => h.frequency === "test");
+        retryAt = tests[2] ? new Date(tests[2].sent_at).getTime() + 3_600_000 : Date.now() + 60_000;
+        const mins = Math.max(1, Math.ceil((retryAt - Date.now()) / 60_000));
+        tested = `that's 3 tests this hour for the whole house. try again in ~${mins} min, here's the last one`;
+        opened = tests[0]?.id ?? null;
+        setTimeout(() => (retryAt = 0), retryAt - Date.now());
       } else error = e instanceof Error ? e.message : String(e);
     } finally {
       testing = false;
@@ -336,7 +341,7 @@
         <Button type="submit" disabled={saving || !house}>save</Button>
         <Button
           variant="outline"
-          disabled={testing || !house?.alert_email}
+          disabled={testing || retryAt > 0 || !house?.alert_email}
           title={house?.alert_email ? undefined : "save an address first"}
           onclick={test}><Send /> send a test</Button
         >
