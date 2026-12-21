@@ -142,6 +142,8 @@ export const testAlertFlagsNothing = workflowTest({
     s.expect.to_equal({ expr: ref("daily.item_count"), value: c.int(1) }),
     s.expect.to_equal({ expr: ref("daily.subject"), value: c.text("[test] 1 thing in test house going off soon") }),
     s.expect.to_contain({ expr: ref("daily.message"), value: c.text("- milk (fridge)") }),
+    s.db.get({ table: alertLog, fieldValue: ref("daily.id"), as: "daily_stored" }),
+    s.expect.to_equal({ expr: ref("daily_stored.message"), value: ref("daily.message") }),
     s.db.get({ table: item, fieldValue: ref("milk.id"), as: "milk_after" }),
     s.expect.to_be_false({ expr: ref("milk_after.expiring") }),
 
@@ -159,6 +161,8 @@ export const testAlertFlagsNothing = workflowTest({
     s.expect.to_equal({ expr: ref("nothing.item_count"), value: c.int(0) }),
     s.expect.to_equal({ expr: ref("nothing.subject"), value: c.text("[test] nothing in quiet house going off soon") }),
     s.expect.to_start_with({ expr: ref("nothing.message"), value: c.text("Nothing's due in the next 3 days") }),
+    s.db.get({ table: alertLog, fieldValue: ref("nothing.id"), as: "nothing_stored" }),
+    s.expect.to_start_with({ expr: ref("nothing_stored.message"), value: c.text("Nothing's due in the next 3 days") }),
 
     s.db.query({ table: alertLog, where: expr(col("household_id"), "=", ref("house.id")), as: "logged" }),
     s.expect.to_equal({ expr: withFilters(ref("logged"), fl.count()), value: c.int(2) }),
