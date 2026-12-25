@@ -52,6 +52,7 @@
   let testing = $state(false);
   let tested = $state("");
   let retryAt = $state(0);
+  let now = $state(Date.now());
   let opened = $state<number | null>(null);
 
   let places = $state<Location[]>([]);
@@ -65,6 +66,8 @@
   const counts = $derived(
     stock.reduce((acc, i) => acc.set(i.location_id, (acc.get(i.location_id) ?? 0) + 1), new Map<number, number>()),
   );
+  const wait = $derived(Math.max(0, Math.ceil((retryAt - now) / 1000)));
+  const clock = $derived(`${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, "0")}`);
   const byName = (a: Location, b: Location) => a.name.localeCompare(b.name);
 
   const field = "border-input bg-background rounded-md border px-3 py-2 text-sm";
@@ -120,11 +123,10 @@
     } catch (e) {
       if (e instanceof ApiError && e.status === 429) {
         const tests = history.filter((h) => h.frequency === "test");
-        retryAt = tests[2] ? new Date(tests[2].sent_at).getTime() + 3_600_000 : Date.now() + 60_000;
-        const mins = Math.max(1, Math.ceil((retryAt - Date.now()) / 60_000));
-        tested = `that's 3 tests this hour for the whole house. try again in ~${mins} min, here's the last one`;
+        const freed = tests[2] ? new Date(tests[2].sent_at).getTime() + 3_600_000 : 0;
+        retryAt = Math.max(freed, Date.now() + 60_000);
+        now = Date.now();
         opened = tests[0]?.id ?? null;
-        setTimeout(() => (retryAt = 0), retryAt - Date.now());
       } else error = e instanceof Error ? e.message : String(e);
     } finally {
       testing = false;
@@ -200,6 +202,15 @@
   }
 
   const when = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
+  $effect(() => {
+    if (!retryAt) return;
+    const tick = setInterval(() => {
+      now = Date.now();
+      if (now >= retryAt) retryAt = 0;
+    }, 1000);
+    return () => clearInterval(tick);
+  });
 
   onMount(load);
 </script>
@@ -343,9 +354,13 @@
           variant="outline"
           disabled={testing || retryAt > 0 || !house?.alert_email}
           title={house?.alert_email ? undefined : "save an address first"}
-          onclick={test}><Send /> send a test</Button
+          onclick={test}><Send /> {retryAt ? `wait ${clock}` : "send a test"}</Button
         >
-        {#if tested}
+        {#if retryAt}
+          <span class="text-muted-foreground text-sm">
+            that's 3 tests this hour for the whole house. back in {clock}, here's the last one
+          </span>
+        {:else if tested}
           <span class="text-muted-foreground text-sm">{tested}</span>
         {:else if saved}
           <span class="text-muted-foreground text-sm">
