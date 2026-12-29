@@ -69,6 +69,11 @@
   const wait = $derived(Math.max(0, Math.ceil((retryAt - now) / 1000)));
   const clock = $derived(`${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, "0")}`);
   const byName = (a: Location, b: Location) => a.name.localeCompare(b.name);
+  const recentTests = () => history.filter((h) => h.frequency === "test");
+  const freedAt = () => {
+    const third = recentTests()[2];
+    return third ? new Date(third.sent_at).getTime() + 3_600_000 : 0;
+  };
 
   const field = "border-input bg-background rounded-md border px-3 py-2 text-sm";
 
@@ -86,6 +91,11 @@
       alertEmail = house.alert_email ?? "";
       frequency = house.alert_frequency ?? "daily";
       inviteLink = `${location.origin}/join?code=${encodeURIComponent(house.invite_code)}`;
+      const freed = freedAt();
+      if (freed > Date.now()) {
+        retryAt = freed;
+        now = Date.now();
+      }
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
@@ -122,11 +132,9 @@
       tested = `sent to ${sent.sent_to} with ${sent.item_count} ${sent.item_count === 1 ? "item" : "items"} on it`;
     } catch (e) {
       if (e instanceof ApiError && e.status === 429) {
-        const tests = history.filter((h) => h.frequency === "test");
-        const freed = tests[2] ? new Date(tests[2].sent_at).getTime() + 3_600_000 : 0;
-        retryAt = Math.max(freed, Date.now() + 60_000);
+        retryAt = Math.max(freedAt(), Date.now() + 60_000);
         now = Date.now();
-        opened = tests[0]?.id ?? null;
+        opened = recentTests()[0]?.id ?? null;
       } else error = e instanceof Error ? e.message : String(e);
     } finally {
       testing = false;
@@ -358,7 +366,7 @@
         >
         {#if retryAt}
           <span class="text-muted-foreground text-sm">
-            that's 3 tests this hour for the whole house. back in {clock}, here's the last one
+            that's 3 tests this hour for the whole house. back in {clock}{opened ? ", here's the last one" : ""}
           </span>
         {:else if tested}
           <span class="text-muted-foreground text-sm">{tested}</span>
