@@ -1,4 +1,4 @@
-import { defineFunction, input, s, c, fl, inp, ref, col, expr, guard, withFilters } from "@xano/sdk";
+import { defineFunction, expect, resp, input, s, c, fl, inp, ref, col, expr, guard, withFilters } from "@xano/sdk";
 import { location } from "../tables/location.js";
 import { item } from "../tables/item.js";
 import { shoppingEntry } from "../tables/shopping_entry.js";
@@ -20,6 +20,7 @@ export const listIfMissing = defineFunction({
       ],
       returnType: "exists",
       as: "on_list",
+      mock: { "already on the list": c.bool(true) },
     }),
     s.set_var("listed", c.bool(false)),
     s.conditional({
@@ -31,6 +32,18 @@ export const listIfMissing = defineFunction({
     }),
   ],
   response: { listed: ref("listed") },
+  tests: [
+    {
+      name: "new name",
+      input: { household_id: c.int(1), name: c.text("oat milk") },
+      expect: [expect.to_equal(resp("listed"), c.bool(true))],
+    },
+    {
+      name: "already on the list",
+      input: { household_id: c.int(1), name: c.text("oat milk") },
+      expect: [expect.to_equal(resp("listed"), c.bool(false))],
+    },
+  ],
 });
 
 export const restockEntry = defineFunction({
