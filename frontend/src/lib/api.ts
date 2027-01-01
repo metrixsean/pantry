@@ -55,7 +55,7 @@ export const XANO_HOST: string =
 import type { InferResponse } from "@xano/sdk";
 import type { me } from "../../../xano/api/auth.js";
 import type { consume, listItems, listLocations } from "../../../xano/api/items.js";
-import type { getHousehold, listAlerts, listMembers } from "../../../xano/api/household.js";
+import type { getHousehold, kickMember, listAlerts, listMembers } from "../../../xano/api/household.js";
 import type { listShopping } from "../../../xano/api/shopping.js";
 import { ROUTES, routePath, type RouteInputs } from "../../../xano/routes.gen.js";
 
@@ -66,6 +66,7 @@ export type NewItem = RouteInputs["POST create_item"];
 export type Eaten = InferResponse<typeof consume>;
 export type Household = InferResponse<typeof getHousehold>;
 export type Member = InferResponse<typeof listMembers>[number];
+export type RemovedMember = InferResponse<typeof kickMember>;
 export type AlertLogEntry = InferResponse<typeof listAlerts>[number];
 
 export type ShoppingEntry = InferResponse<typeof listShopping>[number];
@@ -204,6 +205,16 @@ export function getHouseholdSettings(): Promise<Household> {
 
 export function getMembers(): Promise<Member[]> {
   return call(routePath("GET household/members"));
+}
+
+export function newInviteCode(): Promise<Household> {
+  return call(routePath("POST household/invite_code"), { method: ROUTES["POST household/invite_code"].verb });
+}
+
+export function removeMember(id: number): Promise<RemovedMember> {
+  return call(routePath("DELETE household/members/{id}", { id }), {
+    method: ROUTES["DELETE household/members/{id}"].verb,
+  });
 }
 
 export function setAlertSettings(body: RouteInputs["PATCH household"]): Promise<Household> {

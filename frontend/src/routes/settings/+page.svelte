@@ -12,6 +12,8 @@
   import X from "@lucide/svelte/icons/x";
   import Plus from "@lucide/svelte/icons/plus";
   import Send from "@lucide/svelte/icons/send";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import UserMinus from "@lucide/svelte/icons/user-minus";
   import { goto } from "$app/navigation";
 
   import * as Card from "$lib/components/ui/card/index.js";
@@ -26,6 +28,8 @@
     getItems,
     getLocations,
     getMembers,
+    newInviteCode,
+    removeMember,
     renameLocation,
     sendTestAlert,
     setAlertSettings,
@@ -42,7 +46,11 @@
   let me = $state<Me | null>(null);
   let house = $state<Household | undefined>();
   let members = $state<Member[]>([]);
-  let inviteLink = $state("");
+  let rotating = $state(false);
+  let kicking = $state<number[]>([]);
+  let memberError = $state("");
+  let memberNote = $state("");
+  let staleCode = $state(false);
   let alertEmail = $state("");
   let frequency = $state<"daily" | "weekly">("daily");
   let history = $state<AlertLogEntry[]>([]);
@@ -66,6 +74,7 @@
   const counts = $derived(
     stock.reduce((acc, i) => acc.set(i.location_id, (acc.get(i.location_id) ?? 0) + 1), new Map<number, number>()),
   );
+  const inviteLink = $derived(house ? `${location.origin}/join?code=${encodeURIComponent(house.invite_code)}` : "");
   const wait = $derived(Math.max(0, Math.ceil((retryAt - now) / 1000)));
   const clock = $derived(`${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, "0")}`);
   const byName = (a: Location, b: Location) => a.name.localeCompare(b.name);
@@ -90,7 +99,6 @@
       ]);
       alertEmail = house.alert_email ?? "";
       frequency = house.alert_frequency ?? "daily";
-      inviteLink = `${location.origin}/join?code=${encodeURIComponent(house.invite_code)}`;
       const freed = freedAt();
       if (freed > Date.now()) {
         retryAt = freed;
@@ -138,6 +146,43 @@
       } else error = e instanceof Error ? e.message : String(e);
     } finally {
       testing = false;
+    }
+  }
+
+  function memberFail(e: unknown) {
+    memberError = e instanceof Error ? e.message : String(e);
+  }
+
+  async function rotateCode() {
+    if (!confirm("get a new invite code? the old one and any link with it stop working.")) return;
+    rotating = true;
+    memberError = "";
+    try {
+      house = await newInviteCode();
+      memberNote = "new code's live. anyone with the old one is out of luck";
+      staleCode = false;
+    } catch (e) {
+      memberFail(e);
+    } finally {
+      rotating = false;
+    }
+  }
+
+  async function kick(member: Member) {
+    const where = house?.name ?? "the household";
+    if (!confirm(`take ${member.name} out of ${where}? they keep their account, not your stock.`)) return;
+    memberError = "";
+    memberNote = "";
+    kicking.push(member.id);
+    try {
+      const gone = await removeMember(member.id);
+      members = members.filter((m) => m.id !== gone.id);
+      memberNote = `${gone.name} is out. they still know the invite code though`;
+      staleCode = true;
+    } catch (e) {
+      memberFail(e);
+    } finally {
+      kicking = kicking.filter((k) => k !== member.id);
     }
   }
 
@@ -248,6 +293,15 @@
       <Card.Title>{house?.name ?? "household"}</Card.Title>
       <Card.Description>
         invite code: <span class="text-foreground font-mono">{house?.invite_code ?? "…"}</span>
+        <Button
+          class="size-6 align-middle"
+          variant="ghost"
+          size="icon"
+          aria-label="New invite code"
+          title="new invite code"
+          disabled={rotating || !house}
+          onclick={rotateCode}><RefreshCw class={rotating ? "animate-spin" : ""} /></Button
+        >
         {#if inviteLink}
           <br />or send them <a class="text-foreground underline underline-offset-4" href={inviteLink}>{inviteLink}</a>
         {/if}
@@ -255,11 +309,35 @@
     </Card.Header>
     <Card.Content>
       <p class="mb-2 flex items-center gap-2 text-sm font-medium"><Users class="size-4" /> who's in</p>
+      {#if memberError}
+        <p class="text-destructive mb-2 text-sm">{memberError}</p>
+      {:else if memberNote}
+        <p class="text-muted-foreground mb-2 text-sm">
+          {memberNote}{#if staleCode},
+            <button class="text-foreground underline underline-offset-4" disabled={rotating} onclick={rotateCode}>
+              get a new one
+            </button>{/if}
+        </p>
+      {/if}
       <ul class="divide-border divide-y text-sm">
         {#each members as member (member.id)}
-          <li class="flex items-baseline justify-between gap-4 py-2">
+          <li
+            class="flex min-h-12 items-center justify-between gap-4 py-1"
+            class:opacity-50={kicking.includes(member.id)}
+          >
             <span>{member.name}{member.id === me?.id ? " (you)" : ""}</span>
-            <span class="text-muted-foreground">{member.email}</span>
+            <div class="flex items-center gap-1">
+              <span class="text-muted-foreground">{member.email}</span>
+              {#if member.id !== me?.id}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Remove {member.name}"
+                  disabled={kicking.includes(member.id)}
+                  onclick={() => kick(member)}><UserMinus /></Button
+                >
+              {/if}
+            </div>
           </li>
         {/each}
       </ul>
