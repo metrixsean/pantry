@@ -57,6 +57,12 @@
     "function:list_if_missing": {
       "guid": "a9dbb0033c10898eeddc9cce47b7473a"
     },
+    "function:new_invite_code": {
+      "guid": "09512b338e4fe801297ea5fc49da0d8f"
+    },
+    "function:remove_member": {
+      "guid": "7af24f804eb668f6fcf5d4716c7cbdaf"
+    },
     "function:restock_entry": {
       "guid": "7cd7c7f037eff992860ff721da4f85c5"
     },
@@ -81,6 +87,9 @@
     "query:auth|POST|signup": {
       "guid": "89d6bc5d06c58cc80bb611a9fc64b12c"
     },
+    "query:household|DELETE|household/members/{id}": {
+      "guid": "de44e3e740a76559ccabdc82a39d0f78"
+    },
     "query:household|GET|household": {
       "guid": "77d46f3d3dfdfefd87cbaf0e8ce18039"
     },
@@ -95,6 +104,9 @@
     },
     "query:household|POST|household/alerts/test": {
       "guid": "1b44a911b79e4522ed40873b03cdc67c"
+    },
+    "query:household|POST|household/invite_code": {
+      "guid": "5fb695bd7b7dcb9045ee610e9d6e3d2c"
     },
     "query:household|POST|household/join": {
       "guid": "77a52eb14323768922c9d33b6baafcff"
@@ -144,6 +156,9 @@
     "task:nightly_expiry_check": {
       "guid": "1b962a8e850511d9198f7fa253297935"
     },
+    "workflow_test:a new invite code works and the old one doesn't": {
+      "guid": "25451ff39cc25a072ebccf81547d0d56"
+    },
     "workflow_test:a test alert lists what's due without flagging it": {
       "guid": "ee9f9b6650d382ee31c31a7a7b69e393"
     },
@@ -167,6 +182,9 @@
     },
     "workflow_test:locations can be added and renamed but not doubled up": {
       "guid": "57115a99f1cec52d38a49d93d4a6def9"
+    },
+    "workflow_test:removing a member leaves them with no household, and only works on your own": {
+      "guid": "33aa391a63c65c50374e554e82c42ca8"
     },
     "workflow_test:restock tops up an existing item or adds a new one": {
       "guid": "391313fedc7bb9709bce3e68ff394e17"

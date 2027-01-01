@@ -2,7 +2,7 @@ import { apiGroup, query, input, s, inp, ref, auth, guard, col, cmp } from "@xan
 import { household } from "../tables/household.js";
 import { alertLog } from "../tables/alert_log.js";
 import { user } from "../tables/user.js";
-import { startHousehold, joinHousehold } from "../functions/household.js";
+import { startHousehold, joinHousehold, newInviteCode, removeMember } from "../functions/household.js";
 import { sendTestAlert } from "../functions/expiry.js";
 import { callerHousehold } from "./caller.js";
 
@@ -84,6 +84,35 @@ export const listMembers = query({
     }),
   ],
   response: ref("rows"),
+});
+
+export const regenerateInvite = query({
+  name: "household/invite_code",
+  verb: "POST",
+  apiGroup: householdApi,
+  auth: user,
+  stack: [
+    ...callerHousehold(),
+    s.function.run({ fn: newInviteCode, input: { household_id: ref("me.household_id") }, as: "house" }),
+  ],
+  response: ref("house"),
+});
+
+export const kickMember = query({
+  name: "household/members/{id}",
+  verb: "DELETE",
+  apiGroup: householdApi,
+  auth: user,
+  input: { id: input.int({ required: true }) },
+  stack: [
+    ...callerHousehold(),
+    s.function.run({
+      fn: removeMember,
+      input: { household_id: ref("me.household_id"), user_id: auth("id"), member_id: inp("id") },
+      as: "gone",
+    }),
+  ],
+  response: ref("gone"),
 });
 
 export const listAlerts = query({

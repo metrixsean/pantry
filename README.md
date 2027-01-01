@@ -12,6 +12,12 @@ household or joining one. starting one gives you a pantry, fridge and freezer pl
 invite code. everyone else signs up and types that code in (or opens the `/join?code=...` link from
 `/settings`, which fills it in for them). `/settings` also lists who's in.
 
+code got posted in the group chat? the refresh button next to it on `/settings` (`POST household/invite_code`)
+swaps it for a fresh one, and the old code and link stop working. the minus next to a member
+(`DELETE household/members/{id}`) takes them out: they keep their account, lose the stock on their next
+click and land back on `/join`. you can't remove yourself (switch household instead), and since they still know
+the code, the page offers to change it while you're there.
+
 everything is scoped to your household: you only see your own locations, items and alert history, and
 the backend works that out from your login token, not from anything the page sends. the tokens last
 30 days and live in `localStorage`.
