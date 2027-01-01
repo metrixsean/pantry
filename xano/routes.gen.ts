@@ -89,8 +89,10 @@ export const ROUTES = {
   "PATCH household": { verb: "PATCH", path: "/api:household/household" },
   "GET household/alerts": { verb: "GET", path: "/api:household/household/alerts" },
   "POST household/alerts/test": { verb: "POST", path: "/api:household/household/alerts/test" },
+  "POST household/invite_code": { verb: "POST", path: "/api:household/household/invite_code" },
   "POST household/join": { verb: "POST", path: "/api:household/household/join" },
   "GET household/members": { verb: "GET", path: "/api:household/household/members" },
+  "DELETE household/members/{id}": { verb: "DELETE", path: "/api:household/household/members/{id}" },
   "POST household/start": { verb: "POST", path: "/api:household/household/start" },
   "POST create_item": { verb: "POST", path: "/api:items/create_item" },
   "POST create_location": { verb: "POST", path: "/api:items/create_location" },
@@ -125,8 +127,10 @@ export function routePath(name: "GET household"): string;
 export function routePath(name: "PATCH household"): string;
 export function routePath(name: "GET household/alerts"): string;
 export function routePath(name: "POST household/alerts/test"): string;
+export function routePath(name: "POST household/invite_code"): string;
 export function routePath(name: "POST household/join"): string;
 export function routePath(name: "GET household/members"): string;
+export function routePath(name: "DELETE household/members/{id}", params: { "id": string | number }): string;
 export function routePath(name: "POST household/start"): string;
 export function routePath(name: "POST create_item"): string;
 export function routePath(name: "POST create_location"): string;
@@ -179,10 +183,14 @@ export type RouteInputs = {
   };
   "GET household/alerts": {};
   "POST household/alerts/test": {};
+  "POST household/invite_code": {};
   "POST household/join": {
     invite_code: string;
   };
   "GET household/members": {};
+  "DELETE household/members/{id}": {
+    id: number;
+  };
   "POST household/start": {
     name: string;
   };
